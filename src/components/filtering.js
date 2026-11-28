@@ -1,35 +1,46 @@
-import {createComparison, defaultRules} from "../lib/compare.js";
+export function initFiltering(elements) {
+    let lastFilter;
 
-// @todo: #4.3 — настроить компаратор
+    const updateIndexes = (elements, indexes) => {
+        Object.keys(indexes).forEach(elementName => {
+            elements[elementName].append(...Object.values(indexes[elementName]).map(name => {
+                const el = document.createElement('option');
+                el.textContent = name;
+                el.value = name;
+                return el;
+            }));
+        });
+    };
 
-const compare = createComparison(defaultRules);
-
-export function initFiltering(elements, indexes) {
-    // @todo: #4.1 — заполнить выпадающие списки опциями
-
-    Object.keys(indexes).forEach((elementsName) => {
-        elements[elementsName].append(...Object.values(indexes[elementsName]).map(name => {
-           return new Option(name, name); 
-        }));
-    });
-
-    return (data, state, action) => {
-        // @todo: #4.2 — обработать очистку поля
-
+    const applyFiltering = (query, state, action) => {
         if (action && action.name === 'clear') {
             const field = action.dataset.field;
-            const input = action.parentElement.querySelector('input')
+            const input = action.parentElement.querySelector('input');
             if (input) input.value = '';
             state[field] = '';
         }
 
-        const filters = {
-            ...state,
-            total: [state.totalFrom, state.totalTo]
-        };
+        const filter = {};
+        Object.keys(elements).forEach(key => {
+            const element = elements[key];
+            if (element && ['INPUT', 'SELECT'].includes(element.tagName) && element.value) {
+                if (element.name !== 'date' || /^\d{4}-\d{2}-\d{2}$/.test(element.value)) {
+                    filter[`filter[${element.name}]`] = element.value;
+                }
+            }
+        });
 
-        // @todo: #4.5 — отфильтровать данные используя компаратор
+        const nextFilter = JSON.stringify(filter);
+        if (lastFilter !== undefined && lastFilter !== nextFilter) {
+            state.page = 1;
+        }
+        lastFilter = nextFilter;
 
-        return data.filter(row => compare(row, filters));
-    }
+        return Object.keys(filter).length ? Object.assign({}, query, filter) : query;
+    };
+
+    return {
+        updateIndexes,
+        applyFiltering
+    };
 }
